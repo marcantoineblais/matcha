@@ -12,13 +12,22 @@ export const JWT_SIGN_TOKEN = process.env.JWT_SIGN_TOKEN!;
 export const JWT_COOKIE_NAME = IS_PROD
   ? "__Secure-session-token"
   : "session-token";
+/** Legacy credentials file, only read to import it into the database. */
 export const AUTH_DATA_PATH =
   process.env.AUTH_DATA_PATH ?? "/data/auth/credentials.json";
 export const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
+// Database
+export const DATABASE_PATH = process.env.DATABASE_PATH ?? "/data/matcha.db";
+
 // Trackers
+/** Legacy trackers file, only read to import it into the database. */
 export const TRACKERS_DATA_PATH =
   process.env.SHOWS_DATA_PATH ?? "/data/shows.json";
+
+// Episode checks (in minutes)
+export const CHECK_INTERVAL_OPTIONS = [15, 30, 60, 120, 180, 360, 720, 1440];
+export const DEFAULT_CHECK_INTERVAL_MINUTES = 60;
 
 // Jackett
 export const JACKETT_URL = process.env.JACKETT_URL ?? "http://localhost:9117";

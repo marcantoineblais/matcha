@@ -20,7 +20,7 @@ export type AddTrackerResponse = {
 };
 
 export const GET = withHandler("trackers", async () => {
-  const shows = await readShows();
+  const shows = readShows();
   const libraries = getShowLibraries().map((lib) => ({
     name: lib.name ?? "",
     path: lib.path ?? "",
@@ -53,6 +53,6 @@ export const POST = withHandler("trackers", async (request: Request) => {
     return NextResponse.json({ ok: false, errors }, { status: 400 });
   }
 
-  const show = await addShow(payload);
+  const show = addShow(payload);
   return NextResponse.json({ ok: true, show }, { status: 201 });
 });

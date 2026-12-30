@@ -7,6 +7,7 @@ import Navigation, { MobileTabBar } from "../components/navigation/navigation";
 import { ToastProvider } from "../providers/ToastProvider";
 import { ModalProvider } from "../providers/ModalProvider";
 import MotionProvider from "../providers/motion-provider";
+import TrackerAlertsProvider from "../providers/tracker-alerts-provider";
 import Splash from "../components/splash/Splash";
 
 export const metadata: Metadata = {
@@ -35,13 +36,15 @@ export default function RootLayout({
             <ToastProvider>
               <ConfigProvider>
                 <SessionProvider>
-                  <div className="app-backdrop h-dvh w-dvw flex flex-col overflow-hidden text-text">
-                    <Navigation />
-                    <div className="flex-1 min-h-0 flex flex-col">
-                      {children}
+                  <TrackerAlertsProvider>
+                    <div className="app-backdrop h-dvh w-dvw flex flex-col overflow-hidden text-text">
+                      <Navigation />
+                      <div className="flex-1 min-h-0 flex flex-col">
+                        {children}
+                      </div>
+                      <MobileTabBar />
                     </div>
-                    <MobileTabBar />
-                  </div>
+                  </TrackerAlertsProvider>
                 </SessionProvider>
               </ConfigProvider>
             </ToastProvider>

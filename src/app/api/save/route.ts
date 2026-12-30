@@ -3,6 +3,7 @@ export const runtime = "nodejs";
 import { FILE_SERVER_URL } from "@/src/config";
 import { NextRequest, NextResponse } from "next/server";
 import { withHandler } from "@/src/libs/api/handler";
+import { readConfig } from "@/src/libs/readConfig";
 
 export const POST = withHandler("save", async (request: NextRequest) => {
   const files = await request.json();
@@ -14,10 +15,11 @@ export const POST = withHandler("save", async (request: NextRequest) => {
     );
   }
 
+  const { downloadPaths, videosExt } = readConfig();
   const res = await fetch(`${FILE_SERVER_URL}/process-files`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ files }),
+    body: JSON.stringify({ files, downloadPaths, videosExt }),
   });
 
   if (!res.ok) {

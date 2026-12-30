@@ -25,13 +25,31 @@ The socket and file servers restart automatically when their code changes. Each 
 - **Jackett:** http://localhost:9117 — add indexers, copy API key into `.env`
 - **qBittorrent:** http://localhost:8080 — set Default save path to `/downloads` in Options
 
-Download and library paths are read from `config.json` (see `example.config.json`).
+Download and library folders are set in the app's **Settings** page (the gear at the top right).
+
+### Data
+
+Everything Matcha remembers (account, trackers, settings, notification devices) is in one SQLite database at `DATABASE_PATH` (default: `/data/matcha.db`). It uses the SQLite built into Node.js, so there is nothing to install or run next to it (Node 24, as in the Docker image).
+
+The JSON files from earlier versions are imported once, on first start, and left in place: `credentials.json` (`AUTH_DATA_PATH`), `shows.json` (`SHOWS_DATA_PATH`) and `config.json` (with `DOWNLOAD_PATHS`, `LIBRARIES_JSON` and `VIDEOS_EXT` taking over from it when set). They are ignored afterwards. `example.config.json` shows the format of the last one.
+
+### New episodes
+
+Matcha searches Jackett in the background for the next episode of each tracker: the one after the last episode in the library. The interval is set in **Settings** (every hour by default). When a result matches the show and the episode, it appears under **To check** on the Trackers page and in the number on the Trackers tab. It stays there until the episode reaches the library, is downloaded from the Trackers page, or is dismissed; Matcha then waits for the following one.
+
+To get a notification as well (one per episode), open **Settings** on each device and turn them on. This needs HTTPS, and on iPhone and iPad (iOS 16.4 or later) Matcha has to be on the home screen.
 
 ### Authentication
 
-On first visit, the app redirects to `/setup` to create your account (username + password). Credentials are stored in `AUTH_DATA_PATH` (default: `/data/auth/credentials.json`) with a bcrypt-hashed password.
+On first visit, the app redirects to `/setup` to create your account (username + password). They are stored in the database with a bcrypt-hashed password.
 
-`JWT_SIGN_TOKEN` (or `COOKIE_SIGN_TOKEN`) is required for session cookies. UI preferences (sorting, download filters, selected tracker) are kept per browser in the `matcha-prefs` cookie.
+`JWT_SIGN_TOKEN` (or `COOKIE_SIGN_TOKEN`) is required for session cookies. UI preferences (sorting, download filters) are kept per browser in the `matcha-prefs` cookie.
+
+Forgot the password? This removes the account, so the next visit asks for a new one:
+
+```bash
+docker exec matcha node -e "new (require('node:sqlite').DatabaseSync)('/data/matcha.db').exec('DELETE FROM users')"
+```
 
 ### qBittorrent (Docker)
 
@@ -51,6 +69,10 @@ The optional Jackett service provides torrent search via the Torrents page. It p
 3. Copy your **API key** from the top-right of the Jackett UI and set `JACKETT_API_KEY` in your env (and `JACKETT_URL=http://jackett:9117` when using Docker).
 
 Then use the **Torrents** page: enter a title and click Search to query all configured indexers.
+
+## Tests
+
+`pnpm test` runs the tests in `tests/`. They use a temporary database and a stand-in for Jackett.
 
 ## Learn More
 

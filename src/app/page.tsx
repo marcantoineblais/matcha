@@ -3,6 +3,9 @@ import { readFolders } from "@/src/libs/files/readFolders";
 import { readConfig } from "@/src/libs/readConfig";
 import { ConfigFile } from "@/src/types/ConfigFile";
 
+// Lists what is in the folders right now
+export const dynamic = "force-dynamic";
+
 export default function Home() {
   const { downloadPaths, videosExt, libraries }: ConfigFile = readConfig();
   const files = readFolders(downloadPaths, videosExt, libraries);

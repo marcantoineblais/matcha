@@ -31,6 +31,7 @@ import DisclosureButton from "@/src/components/ui/DisclosureButton";
 import useFeedSearch from "@/src/hooks/use-feed-search";
 import { LibraryFoldersResponse } from "../api/trackers/libraries/[name]/folders/route";
 import {
+  formatEpisode,
   formatSearchQuery,
   pad2,
   type LastEpisode,
@@ -47,6 +48,9 @@ import NumberInput from "@/src/components/ui/NumberInput";
 import Autocomplete from "@/src/components/ui/Autocomplete";
 import Input from "@/src/components/ui/Input";
 import Modal from "@/src/components/Modal";
+import WaitingEpisodes from "@/src/components/trackers/WaitingEpisodes";
+import { useTrackerAlerts } from "@/src/providers/tracker-alerts-provider";
+import type { TrackerAlert } from "@/src/types/TrackerAlert";
 
 type TrackerFormData = {
   title: string;
@@ -84,18 +88,26 @@ type TrackersClientProps = {
   initialShows: TrackedShow[];
   libraries: { name: string; path: string }[];
   indexers: JackettIndexer[];
+  /** Show to open, from a notification. */
+  requestedShowId?: string;
 };
 
 export default function TrackersClient({
   initialShows,
   libraries,
   indexers,
+  requestedShowId,
 }: TrackersClientProps) {
   const { fetchData } = useFetch();
   const toast = useToast();
   const { validate, errorMessage, setErrors, revalidateOnError } =
     useValidation(validateFormData);
   const { search, cancel: cancelSearch, isSearching } = useFeedSearch();
+  const {
+    alerts,
+    dismiss: dismissAlert,
+    refresh: refreshAlerts,
+  } = useTrackerAlerts();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const toggleForm = () => setIsFormOpen((open) => !open);
 
@@ -133,6 +145,14 @@ export default function TrackersClient({
   const [isDeleting, setIsDeleting] = useState(false);
 
   const selectedShow = shows.find((s) => s.id === selectedShowId);
+  const selectedAlert = alerts.find((a) => a.trackerId === selectedShowId);
+
+  useEffect(() => {
+    if (!requestedShowId) return;
+    setSelectedShowId(requestedShowId);
+    // So a reload doesn't come back to this show after picking another one
+    window.history.replaceState(null, "", "/trackers");
+  }, [requestedShowId, setSelectedShowId]);
 
   useEffect(() => {
     if (selectedShowId && !shows.some((s) => s.id === selectedShowId)) {
@@ -144,8 +164,16 @@ export default function TrackersClient({
     () =>
       [...shows]
         .sort((a, b) => a.title.localeCompare(b.title))
-        .map((show) => ({ label: show.title, value: show.id })),
-    [shows],
+        .map((show) => {
+          const alert = alerts.find((a) => a.trackerId === show.id);
+          return {
+            label: show.title,
+            value: show.id,
+            detail:
+              alert && `${formatEpisode(alert.season, alert.episode)} to check`,
+          };
+        }),
+    [shows, alerts],
   );
 
   const indexerOptions = useMemo(
@@ -202,20 +230,14 @@ export default function TrackersClient({
   );
 
   const fetchEpisode = useCallback(
-    async (showId: string, minEpisode: number) => {
+    async (showId: string) => {
       try {
         const { data } = await fetchData<CheckTrackerResponse>(
           `/api/trackers/${showId}/check`,
           { setIsLoading: setIsSearchDisabled },
         );
-        const lastEpisode = data.lastEpisode ?? null;
-        setLastEpisode(lastEpisode);
-        setNextEpisode(
-          Math.max(
-            minEpisode,
-            lastEpisode?.episode != null ? lastEpisode.episode + 1 : 0,
-          ),
-        );
+        setLastEpisode(data.lastEpisode ?? null);
+        setNextEpisode(data.nextEpisode ?? 1);
       } catch {
         setLastEpisode(null);
         setNextEpisode(1);
@@ -248,8 +270,8 @@ export default function TrackersClient({
   // episode) changes, so a number typed by hand survives searches, toasts
   // and other re-renders.
   const selectedMinEpisode = selectedShow?.minEpisode ?? 1;
-  const loadNextEpisode = useEffectEvent((showId: string, minEpisode: number) =>
-    fetchEpisode(showId, minEpisode),
+  const loadNextEpisode = useEffectEvent((showId: string) =>
+    fetchEpisode(showId),
   );
   useEffect(() => {
     startTransition(() => {
@@ -258,7 +280,7 @@ export default function TrackersClient({
         setNextEpisode(1);
         return;
       }
-      loadNextEpisode(selectedShowId, selectedMinEpisode);
+      loadNextEpisode(selectedShowId);
     });
   }, [selectedShowId, selectedMinEpisode]);
 
@@ -365,7 +387,8 @@ export default function TrackersClient({
         prev.map((s) => (s.id === selectedShow.id ? data.show : s)),
       );
       toggleForm();
-      fetchEpisode(selectedShow.id, payload.minEpisode ?? 1);
+      fetchEpisode(selectedShow.id);
+      void refreshAlerts();
       toast.success("Tracker updated");
     } catch (err) {
       if (err instanceof FetchError) {
@@ -373,6 +396,26 @@ export default function TrackersClient({
           ?.errors;
         if (serverErrors) setErrors(serverErrors);
       }
+    }
+  }
+
+  async function handleDismiss(alert: TrackerAlert) {
+    if (!(await dismissAlert(alert))) return;
+    toast.success(
+      `Now waiting for ${alert.title} ${formatEpisode(alert.season, alert.episode + 1)}`,
+    );
+  }
+
+  function handleAlertSelect(alert: TrackerAlert) {
+    setIsFormOpen(false);
+    setSelectedShowId(alert.trackerId);
+    setNextEpisode(alert.episode);
+  }
+
+  // Downloading the episode that was waiting settles its alert
+  function handleDownload() {
+    if (selectedAlert && lastSearch?.episode === selectedAlert.episode) {
+      void dismissAlert(selectedAlert);
     }
   }
 
@@ -395,6 +438,7 @@ export default function TrackersClient({
         setLastSearch(null);
         setLastEpisode(null);
       }
+      void refreshAlerts();
       toast.success("Tracker removed");
     } catch {
       /* useFetch shows error toast */
@@ -463,6 +507,13 @@ export default function TrackersClient({
                 }`
               : "Follow shows and grab the next episode in one tap"
           }
+        />
+
+        <WaitingEpisodes
+          alerts={alerts}
+          selectedId={selectedShowId}
+          onSelect={handleAlertSelect}
+          onDismiss={handleDismiss}
         />
 
         <div className="card p-3 flex flex-col gap-3 shrink-0">
@@ -661,6 +712,7 @@ export default function TrackersClient({
           hasSearched={hasSearched}
           emptyTitle="No results found"
           emptyMessage="No torrents found for the next episode."
+          onDownload={handleDownload}
         />
       </main>
 

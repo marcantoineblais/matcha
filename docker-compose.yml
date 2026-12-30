@@ -105,8 +105,11 @@ services:
     container_name: matcha
     env_file: stack.env
     volumes:
+      # Only read once, to import it into the database. Settings are changed in
+      # the app from then on, so this line can be removed after that deploy.
       - /opt/matcha/config.json:/app/config.json:ro
-      # Add host paths for file-server to read/write
+      # Folders used in the app's Settings page: add new ones here and to
+      # files-server below
       - /mnt/encodes:/mnt/encodes
       - /mnt/media:/mnt/media
       - /mnt/downloads:/mnt/downloads
@@ -135,8 +138,7 @@ services:
     env_file: stack.env
     user: ${PUID:-1000}:${PGID:-1000}
     volumes:
-      - /opt/matcha/config.json:/app/config.json:ro
-      # Add host paths for file-server to read/write
+      # Same folders as matcha
       - /mnt/downloads:/mnt/downloads
       - /mnt/encodes:/mnt/encodes
       - /mnt/media:/mnt/media

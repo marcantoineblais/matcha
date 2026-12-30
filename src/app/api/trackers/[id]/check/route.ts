@@ -1,12 +1,18 @@
 import { NextResponse } from "next/server";
 import { readShowById } from "@/src/libs/trackers/storage";
 import { findLibraryByName, getLastEpisode } from "@/src/libs/trackers/library";
-import { LastEpisode } from "@/src/libs/trackers/library-utils";
+import {
+  getNextEpisode,
+  type LastEpisode,
+} from "@/src/libs/trackers/library-utils";
+import { readAlert } from "@/src/libs/trackers/alerts";
 import { withHandler } from "@/src/libs/api/handler";
 
 export type CheckTrackerResponse = {
   ok: boolean;
   lastEpisode?: LastEpisode;
+  /** The episode to search: the one that is waiting, or the next one. */
+  nextEpisode?: number;
   error?: string;
 };
 
@@ -16,7 +22,7 @@ export const GET = withHandler(
   "trackers/check",
   async (_request: Request, { params }: RouteParams) => {
     const { id } = await params;
-    const show = await readShowById(id);
+    const show = readShowById(id);
     if (!show) {
       return NextResponse.json(
         { ok: false, error: "Tracker not found" },
@@ -37,6 +43,9 @@ export const GET = withHandler(
       library.path,
       show.season ?? 1,
     );
-    return NextResponse.json({ ok: true, lastEpisode });
+    const alert = await readAlert(show);
+    const nextEpisode =
+      alert?.episode ?? getNextEpisode(show.minEpisode, lastEpisode.episode);
+    return NextResponse.json({ ok: true, lastEpisode, nextEpisode });
   },
 );

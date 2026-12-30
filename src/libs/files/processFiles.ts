@@ -3,7 +3,6 @@ import path from "path";
 import { WebSocket } from "ws";
 import { formatNumber } from "@/src/libs/files/formatNumber";
 import { createFilename } from "@/src/libs/files/createFilename";
-import { readConfig } from "@/src/libs/readConfig";
 import { removeTorrentsForFile } from "@/src/libs/qbit/removeTorrents";
 import { cleanupTransferredFolders } from "@/src/libs/files/cleanupFolders";
 import {
@@ -15,7 +14,12 @@ import type { FileProgress } from "@/src/libs/socket/transferProgress";
 import type { MediaFile } from "@/src/types/MediaFile";
 
 const PROGRESS_POLL_MS = 500;
-const CONFIG = readConfig();
+
+/** Sent with each job: the file server has no access to the settings. */
+export type TransferConfig = {
+  downloadPaths: string[];
+  videosExt: string[];
+};
 
 export interface TransferError {
   file: MediaFile;
@@ -29,12 +33,14 @@ async function copyFileWithProgress({
   errors,
   ws,
   progress,
+  downloadPaths,
 }: {
   file: MediaFile;
   updatedPath: string;
   errors: TransferError[];
   ws: WebSocket;
   progress: FileProgress;
+  downloadPaths: string[];
 }): Promise<void> {
   try {
     const destDir = path.dirname(updatedPath);
@@ -91,7 +97,7 @@ async function copyFileWithProgress({
       clearInterval(progressInterval);
     }
 
-    await removeTorrentsForFile(file.path, CONFIG.downloadPaths);
+    await removeTorrentsForFile(file.path, downloadPaths);
     await fs.unlink(file.path);
 
     sendProgress({
@@ -147,6 +153,7 @@ function buildDestinationPath(file: MediaFile): string | null {
 export async function processFilesJob(
   files: MediaFile[],
   ws: WebSocket,
+  { downloadPaths, videosExt }: TransferConfig,
 ): Promise<void> {
   const errors: TransferError[] = [];
   const filesToProcess: {
@@ -210,6 +217,7 @@ export async function processFilesJob(
         totalBytesTransferred,
         totalSize,
       },
+      downloadPaths,
     });
 
     const transferSucceeded = errors.length === errorCountBefore;
@@ -222,8 +230,8 @@ export async function processFilesJob(
 
   await cleanupTransferredFolders({
     transferredFolders,
-    videosExt: CONFIG.videosExt,
-    downloadRoots: CONFIG.downloadPaths,
+    videosExt,
+    downloadRoots: downloadPaths,
   });
 
   sendTransferCompleted({

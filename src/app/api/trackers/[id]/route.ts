@@ -46,7 +46,7 @@ export const PUT = withHandler(
       return NextResponse.json({ ok: false, errors }, { status: 400 });
     }
 
-    const show = await updateShow(id, payload);
+    const show = updateShow(id, payload);
     if (!show) {
       return NextResponse.json(
         { ok: false, error: "Tracker not found" },
@@ -62,7 +62,7 @@ export const DELETE = withHandler(
   "trackers",
   async (_request: Request, { params }: RouteParams) => {
     const { id } = await params;
-    const removed = await removeShow(id);
+    const removed = removeShow(id);
     if (!removed) {
       return NextResponse.json(
         { ok: false, error: "Tracker not found" },

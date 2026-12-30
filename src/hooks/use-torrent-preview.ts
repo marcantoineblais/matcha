@@ -188,7 +188,9 @@ export default function useTorrentPreview() {
     }
   }, [hash, alreadyExists, stopPolling, closeModal, deleteTorrent]);
 
-  const download = useCallback(async () => {
+  /** Returns whether the download started. */
+  const download = useCallback(async (): Promise<boolean> => {
+    let isStarted = false;
     stopPolling();
     try {
       setIsStarting(true);
@@ -197,6 +199,7 @@ export default function useTorrentPreview() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "resume" }),
       });
+      isStarted = true;
       toast.success("Downloading " + selectedItem?.title);
     } catch {
       /* useFetch shows error toast */
@@ -204,6 +207,7 @@ export default function useTorrentPreview() {
       setIsStarting(false);
     }
     closeModal();
+    return isStarted;
   }, [stopPolling, closeModal, fetchData, hash, toast, selectedItem]);
 
   return {

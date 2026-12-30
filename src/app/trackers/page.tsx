@@ -21,8 +21,13 @@ async function getIndexers() {
   }
 }
 
-export default async function TrackersPage() {
-  const [indexers, shows] = await Promise.all([getIndexers(), readShows()]);
+export default async function TrackersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ show?: string | string[] }>;
+}) {
+  const [indexers, { show }] = await Promise.all([getIndexers(), searchParams]);
+  const shows = readShows();
 
   const libraries = getShowLibraries().map((lib) => ({
     name: lib.name ?? "",
@@ -34,6 +39,7 @@ export default async function TrackersPage() {
       initialShows={shows}
       libraries={libraries}
       indexers={indexers}
+      requestedShowId={shows.find(({ id }) => id === show)?.id}
     />
   );
 }

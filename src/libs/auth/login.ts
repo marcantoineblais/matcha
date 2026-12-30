@@ -1,53 +1,38 @@
 import * as jose from "jose";
 import bcrypt from "bcrypt";
-import { readFile, writeFile, mkdir } from "fs/promises";
-import { dirname } from "path";
 import {
   JWT_COOKIE_NAME,
   JWT_SIGN_TOKEN,
-  AUTH_DATA_PATH,
   SESSION_DURATION_MS,
 } from "@/src/config";
+import { getDb, transaction } from "@/src/libs/db";
 
-type CredentialsFile = { username: string; passwordHash: string };
+type Credentials = { username: string; passwordHash: string };
 
 export type LoginResult =
-  | { ok: true; token: string }
-  | { ok: false; error: string };
+  { ok: true; token: string } | { ok: false; error: string };
 
 export type CreateCredentialsResult =
-  | { ok: true }
-  | { ok: false; error: string };
+  { ok: true } | { ok: false; error: string };
 
-export async function credentialsExist(): Promise<boolean> {
-  return (await readCredentials()) !== null;
+export function credentialsExist(): boolean {
+  return readCredentials() !== null;
 }
 
-async function readCredentials(): Promise<CredentialsFile | null> {
-  try {
-    const raw = await readFile(AUTH_DATA_PATH, "utf-8");
-    const data = JSON.parse(raw) as unknown;
-    if (
-      data &&
-      typeof data === "object" &&
-      "username" in data &&
-      "passwordHash" in data &&
-      typeof (data as CredentialsFile).username === "string" &&
-      typeof (data as CredentialsFile).passwordHash === "string"
-    ) {
-      return data as CredentialsFile;
-    }
-  } catch {
-    // File missing or invalid
-  }
-  return null;
+function readCredentials(): Credentials | null {
+  const row = getDb().prepare("SELECT * FROM users LIMIT 1").get();
+  if (!row) return null;
+  return {
+    username: row.username as string,
+    passwordHash: row.password_hash as string,
+  };
 }
 
 export async function verifyAndCreateSession(
   username: string,
   password: string,
 ): Promise<LoginResult> {
-  const creds = await readCredentials();
+  const creds = readCredentials();
   if (!creds) {
     return { ok: false, error: "Login is not configured" };
   }
@@ -81,7 +66,7 @@ export async function createCredentials(
   username: string,
   password: string,
 ): Promise<CreateCredentialsResult> {
-  const existing = await readCredentials();
+  const existing = readCredentials();
   if (existing) {
     return { ok: false, error: "Credentials already exist" };
   }
@@ -96,18 +81,18 @@ export async function createCredentials(
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
-  const data: CredentialsFile = { username: trimmed, passwordHash };
 
-  try {
-    await mkdir(dirname(AUTH_DATA_PATH), { recursive: true });
-    await writeFile(AUTH_DATA_PATH, JSON.stringify(data, null, 2), "utf-8");
-  } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Failed to write credentials";
-    return { ok: false, error: message };
-  }
-
-  return { ok: true };
+  // Hashing takes a moment: check again that no account was created meanwhile
+  return transaction((db): CreateCredentialsResult => {
+    if (readCredentials()) {
+      return { ok: false, error: "Credentials already exist" };
+    }
+    db.prepare("INSERT INTO users (username, password_hash) VALUES (?, ?)").run(
+      trimmed,
+      passwordHash,
+    );
+    return { ok: true };
+  });
 }
 
 export function getCookieName(): string {

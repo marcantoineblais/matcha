@@ -29,7 +29,7 @@ export async function proxy(request: NextRequest) {
 
   // Redirect /login and /setup based on whether credentials exist
   if (pathname === "/login" || pathname === "/setup") {
-    const hasCredentials = await credentialsExist();
+    const hasCredentials = credentialsExist();
     if (pathname === "/login" && !hasCredentials) {
       return NextResponse.redirect(new URL("/setup", request.url));
     }
@@ -45,7 +45,7 @@ export async function proxy(request: NextRequest) {
 
   const token = request.cookies.get(JWT_COOKIE_NAME)?.value;
   if (!token) {
-    const hasCredentials = await credentialsExist();
+    const hasCredentials = credentialsExist();
     const targetPath = hasCredentials ? "/login" : "/setup";
     if (isApiRoute(pathname)) {
       return NextResponse.json(
@@ -60,7 +60,7 @@ export async function proxy(request: NextRequest) {
 
   const payload = await verifySessionToken(token);
   if (!payload) {
-    const hasCredentials = await credentialsExist();
+    const hasCredentials = credentialsExist();
     const targetPath = hasCredentials ? "/login" : "/setup";
     if (isApiRoute(pathname)) {
       return NextResponse.json(
@@ -82,9 +82,9 @@ export const config = {
      * Match all paths except:
      * - _next/static (static files)
      * - _next/image (image optimization)
-     * - favicon.ico, manifest.webmanifest
+     * - favicon.ico, manifest.webmanifest, sw.js (service worker)
      * - image files (*.ico, *.png, etc.)
      */
-    "/((?!_next/static|_next/image|favicon\\.ico|manifest\\.webmanifest|.*\\.(?:ico|png|svg|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico|manifest\\.webmanifest|sw\\.js$|.*\\.(?:ico|png|svg|jpg|jpeg|gif|webp)$).*)",
   ],
 };

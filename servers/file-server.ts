@@ -18,9 +18,12 @@ app.post(
         .json({ error: "A file transfer is already in progress" });
     }
 
-    const files = req.body.files;
+    const { files, downloadPaths, videosExt } = req.body;
     if (!Array.isArray(files)) {
       return res.status(400).json({ error: "Invalid files array" });
+    }
+    if (!Array.isArray(downloadPaths) || !Array.isArray(videosExt)) {
+      return res.status(400).json({ error: "Invalid transfer settings" });
     }
 
     isTransferActive = true;
@@ -34,7 +37,7 @@ app.post(
       try {
         responseSent = true;
         res.json({ ok: true });
-        await processFilesJob(files, ws);
+        await processFilesJob(files, ws, { downloadPaths, videosExt });
       } catch (error) {
         console.error("Error during file transfer", error);
       } finally {

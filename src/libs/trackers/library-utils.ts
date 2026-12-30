@@ -8,6 +8,19 @@ export function pad2(n: number): string {
   return n.toString().padStart(2, "0");
 }
 
+/** "S01E05" */
+export function formatEpisode(season: number, episode: number): string {
+  return `S${pad2(season)}E${pad2(episode)}`;
+}
+
+/** The episode to look for, given the last one in the library. */
+export function getNextEpisode(
+  minEpisode: number,
+  lastEpisode: number | null | undefined,
+): number {
+  return Math.max(minEpisode, lastEpisode != null ? lastEpisode + 1 : 0);
+}
+
 export function formatSeasonPath(season: number): string {
   if (season === 0) return "Specials";
   return `Season ${pad2(season)}`;
@@ -24,6 +37,6 @@ export function formatSearchQuery({
   episode: number;
   additionalQuery?: string;
 }): string {
-  const base = `${title} S${pad2(season)}E${pad2(episode)}`;
+  const base = `${title} ${formatEpisode(season, episode)}`;
   return additionalQuery ? `${base} ${additionalQuery}` : base;
 }

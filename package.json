@@ -11,6 +11,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "test": "tsx --test tests/*.test.ts",
     "build:servers": "tsup"
   },
   "dependencies": {
@@ -32,6 +33,7 @@
     "react-dom": "^19.3.0",
     "tailwind-merge": "^3.7.0",
     "tsx": "^4.23.15",
+    "web-push": "^4.0.0",
     "ws": "^8.21.3"
   },
   "devDependencies": {
@@ -41,6 +43,7 @@
     "@types/node": "^25.9.8",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@types/web-push": "^3.6.4",
     "@types/ws": "^8.18.1",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.3.6",

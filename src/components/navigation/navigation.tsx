@@ -7,6 +7,7 @@ import {
   faRightFromBracket,
   faSatelliteDish,
   faCloudArrowDown,
+  faGear,
   type IconDefinition,
 } from "@fortawesome/free-solid-svg-icons";
 import { usePathname, useRouter } from "next/navigation";
@@ -20,15 +21,27 @@ import Button from "../ui/Button";
 import IconButton from "../ui/IconButton";
 import Modal from "../Modal";
 import Logo from "../brand/Logo";
+import AlertBadge from "./AlertBadge";
 
 const HIDDEN_PATHS = ["/login", "/setup"];
 
-type NavItem = { href: string; label: string; icon: IconDefinition };
+type NavItem = {
+  href: string;
+  label: string;
+  icon: IconDefinition;
+  /** Shows how many episodes are waiting. */
+  hasAlerts?: boolean;
+};
 
 export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Transfers", icon: faArrowRightArrowLeft },
   { href: "/downloads", label: "Downloads", icon: faMagnifyingGlass },
-  { href: "/trackers", label: "Trackers", icon: faSatelliteDish },
+  {
+    href: "/trackers",
+    label: "Trackers",
+    icon: faSatelliteDish,
+    hasAlerts: true,
+  },
   { href: "/torrents", label: "Torrents", icon: faCloudArrowDown },
 ];
 
@@ -100,17 +113,31 @@ export default function Navigation() {
                     className="relative text-xs"
                   />
                   <span className="relative">{item.label}</span>
+                  {item.hasAlerts && <AlertBadge className="relative" />}
                 </Link>
               );
             })}
           </nav>
 
-          <IconButton
-            ariaLabel="Logout"
-            icon={faRightFromBracket}
-            onClick={logoutModal.onOpen}
-            className="size-9 rounded-full flex items-center justify-center hover:bg-surface-hover"
-          />
+          <div className="flex items-center gap-1">
+            <Link
+              href="/settings"
+              title="Settings"
+              aria-label="Settings"
+              aria-current={
+                isActive(pathname, "/settings") ? "page" : undefined
+              }
+              className="size-9 rounded-full flex items-center justify-center text-text-muted transition-colors duration-200 hover:bg-surface-hover hover:text-text aria-[current]:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring"
+            >
+              <FontAwesomeIcon icon={faGear} />
+            </Link>
+            <IconButton
+              ariaLabel="Logout"
+              icon={faRightFromBracket}
+              onClick={logoutModal.onOpen}
+              className="size-9 rounded-full flex items-center justify-center hover:bg-surface-hover"
+            />
+          </div>
         </div>
       </header>
 
@@ -174,7 +201,12 @@ export function MobileTabBar() {
                   animate={{ scale: active ? 1.12 : 1 }}
                   transition={springTransition}
                 >
-                  <FontAwesomeIcon icon={item.icon} className="text-base" />
+                  <span className="relative">
+                    <FontAwesomeIcon icon={item.icon} className="text-base" />
+                    {item.hasAlerts && (
+                      <AlertBadge className="absolute -top-2 left-3.5" />
+                    )}
+                  </span>
                 </motion.span>
                 {item.label}
               </Link>

@@ -18,6 +18,8 @@ type DownloadResultsProps = {
   hasSearched: boolean;
   emptyTitle?: string;
   emptyMessage?: string;
+  /** Called once a download has started. */
+  onDownload?: () => void;
 };
 
 export default function DownloadResults({
@@ -25,6 +27,7 @@ export default function DownloadResults({
   hasSearched,
   emptyTitle = "No torrents found",
   emptyMessage = "Change your search criteria and try again.",
+  onDownload,
 }: DownloadResultsProps) {
   const {
     selectedItem,
@@ -37,6 +40,10 @@ export default function DownloadResults({
     cancel,
     resetState,
   } = useTorrentPreview();
+
+  async function handleDownload() {
+    if (await download()) onDownload?.();
+  }
 
   return (
     <>
@@ -83,7 +90,7 @@ export default function DownloadResults({
               color="primary"
               isDisabled={isLoading}
               isLoading={isStarting}
-              onClick={download}
+              onClick={handleDownload}
             >
               Download
             </Button>
