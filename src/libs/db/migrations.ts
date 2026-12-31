@@ -58,6 +58,12 @@ const MIGRATIONS = [
     created_at INTEGER NOT NULL
   ) STRICT;
   `,
+  `
+  -- Several episodes can be waiting: from \`episode\` to this one
+  ALTER TABLE tracker_checks ADD COLUMN last_found_episode INTEGER;
+  UPDATE tracker_checks SET last_found_episode = episode
+    WHERE found_at IS NOT NULL;
+  `,
 ];
 
 function getVersion(db: DatabaseSync): number {

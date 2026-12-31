@@ -39,11 +39,15 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = new URL(event.notification.data.url, self.location.origin).href;
 
+  // Browsers allow a single focus() or openWindow() per tap. A window that isn't
+  // on screen may be an old browser tab, or one the phone has suspended: only
+  // openWindow() brings the installed app back from there.
   async function open() {
-    const [client] = await getWindows();
-    if (!client) return self.clients.openWindow(url);
-    await client.focus();
-    return client.navigate(url).catch(() => self.clients.openWindow(url));
+    const visible = (await getWindows()).find(
+      (client) => client.visibilityState === "visible",
+    );
+    const client = await visible?.navigate(url).catch(() => null);
+    return client ? client.focus() : self.clients.openWindow(url);
   }
 
   event.waitUntil(open());

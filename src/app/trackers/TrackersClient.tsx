@@ -32,6 +32,7 @@ import useFeedSearch from "@/src/hooks/use-feed-search";
 import { LibraryFoldersResponse } from "../api/trackers/libraries/[name]/folders/route";
 import {
   formatEpisode,
+  formatEpisodeRange,
   formatSearchQuery,
   pad2,
   type LastEpisode,
@@ -169,8 +170,7 @@ export default function TrackersClient({
           return {
             label: show.title,
             value: show.id,
-            detail:
-              alert && `${formatEpisode(alert.season, alert.episode)} to check`,
+            detail: alert && `${formatEpisodeRange(alert)} to check`,
           };
         }),
     [shows, alerts],
@@ -402,7 +402,7 @@ export default function TrackersClient({
   async function handleDismiss(alert: TrackerAlert) {
     if (!(await dismissAlert(alert))) return;
     toast.success(
-      `Now waiting for ${alert.title} ${formatEpisode(alert.season, alert.episode + 1)}`,
+      `Now waiting for ${alert.title} ${formatEpisode(alert.season, alert.lastEpisode + 1)}`,
     );
   }
 
@@ -412,10 +412,12 @@ export default function TrackersClient({
     setNextEpisode(alert.episode);
   }
 
-  // Downloading the episode that was waiting settles its alert
+  // Downloading the first waiting episode settles it, and leads to the next
   function handleDownload() {
     if (selectedAlert && lastSearch?.episode === selectedAlert.episode) {
-      void dismissAlert(selectedAlert);
+      const { episode, lastEpisode } = selectedAlert;
+      void dismissAlert({ ...selectedAlert, lastEpisode: episode });
+      if (lastEpisode > episode) setNextEpisode(episode + 1);
     }
   }
 

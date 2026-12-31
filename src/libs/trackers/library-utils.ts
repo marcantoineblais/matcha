@@ -13,6 +13,20 @@ export function formatEpisode(season: number, episode: number): string {
   return `S${pad2(season)}E${pad2(episode)}`;
 }
 
+/** "S01E05", or "S01E05–E07" for several */
+export function formatEpisodeRange({
+  season,
+  episode,
+  lastEpisode,
+}: {
+  season: number;
+  episode: number;
+  lastEpisode: number;
+}): string {
+  const first = formatEpisode(season, episode);
+  return lastEpisode > episode ? `${first}–E${pad2(lastEpisode)}` : first;
+}
+
 /** The episode to look for, given the last one in the library. */
 export function getNextEpisode(
   minEpisode: number,

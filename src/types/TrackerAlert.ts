@@ -1,10 +1,14 @@
-/** An episode that is waiting: found by a check, not in the library yet. */
+/**
+ * Episodes of a show that are waiting: found by a check, not in the library
+ * yet. They follow each other, from `episode` to `lastEpisode`.
+ */
 export type TrackerAlert = {
   trackerId: string;
   title: string;
   season: number;
   episode: number;
-  /** Name of the release that was found. */
+  lastEpisode: number;
+  /** Name of a release found for the last one. */
   foundTitle: string;
   foundAt: number;
 };

@@ -4,7 +4,10 @@ import { dismissAlert } from "@/src/libs/trackers/alerts";
 
 type RouteParams = { params: Promise<{ id: string }> };
 
-/** Dismisses the alert for one episode, given as `?season=1&episode=5`. */
+/**
+ * Settles waiting episodes, given as `?season=1&episode=5`, with
+ * `&lastEpisode=7` for several.
+ */
 export const DELETE = withHandler(
   "trackers/alert",
   async (request: Request, { params }: RouteParams) => {
@@ -12,7 +15,11 @@ export const DELETE = withHandler(
     const { searchParams } = new URL(request.url);
     const season = parseInt(searchParams.get("season") ?? "", 10);
     const episode = parseInt(searchParams.get("episode") ?? "", 10);
-    if (Number.isNaN(season) || Number.isNaN(episode)) {
+    const lastEpisode = parseInt(
+      searchParams.get("lastEpisode") ?? String(episode),
+      10,
+    );
+    if ([season, episode, lastEpisode].some(Number.isNaN)) {
       return NextResponse.json(
         { ok: false, error: "Season and episode are required" },
         { status: 400 },
@@ -20,7 +27,7 @@ export const DELETE = withHandler(
     }
 
     // Already gone is fine: the outcome is the one that was asked for
-    dismissAlert(id, { season, episode });
+    dismissAlert(id, { season, episode, lastEpisode });
     return NextResponse.json({ ok: true });
   },
 );

@@ -4,7 +4,7 @@ import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import { AnimatePresence, motion } from "framer-motion";
 import { twJoin } from "tailwind-merge";
 import { fadeTransition } from "@/src/libs/motion";
-import { formatEpisode } from "@/src/libs/trackers/library-utils";
+import { formatEpisodeRange } from "@/src/libs/trackers/library-utils";
 import type { TrackerAlert } from "@/src/types/TrackerAlert";
 import Chip from "../ui/Chip";
 import IconButton from "../ui/IconButton";
@@ -17,7 +17,7 @@ type WaitingEpisodesProps = {
   onDismiss: (alert: TrackerAlert) => void;
 };
 
-/** Shows with an episode to check, found by the background checks. */
+/** Shows with episodes to check, found by the background checks. */
 export default function WaitingEpisodes({
   alerts,
   selectedId,
@@ -55,12 +55,12 @@ export default function WaitingEpisodes({
                 >
                   <span className="truncate">{alert.title}</span>
                   <Chip color="primary" mono className="shrink-0">
-                    {formatEpisode(alert.season, alert.episode)}
+                    {formatEpisodeRange(alert)}
                   </Chip>
                 </button>
                 <IconButton
                   icon={faXmark}
-                  ariaLabel={`Dismiss ${alert.title} ${formatEpisode(alert.season, alert.episode)}`}
+                  ariaLabel={`Dismiss ${alert.title} ${formatEpisodeRange(alert)}`}
                   onClick={() => onDismiss(alert)}
                   className="size-10 shrink-0 flex items-center justify-center"
                 />

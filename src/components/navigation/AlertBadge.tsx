@@ -5,7 +5,7 @@ import { twMerge } from "tailwind-merge";
 import { springTransition } from "@/src/libs/motion";
 import { useTrackerAlerts } from "@/src/providers/tracker-alerts-provider";
 
-/** Number of episodes waiting; nothing when there are none. */
+/** Number of shows with episodes waiting; nothing when there are none. */
 export default function AlertBadge({ className }: { className?: string }) {
   const count = useTrackerAlerts().alerts.length;
 
@@ -23,10 +23,7 @@ export default function AlertBadge({ className }: { className?: string }) {
           )}
         >
           {count}
-          <span className="sr-only">
-            {" "}
-            episode{count > 1 ? "s" : ""} to check
-          </span>
+          <span className="sr-only"> show{count > 1 ? "s" : ""} to check</span>
         </motion.span>
       )}
     </AnimatePresence>

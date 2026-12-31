@@ -35,9 +35,9 @@ The JSON files from earlier versions are imported once, on first start, and left
 
 ### New episodes
 
-Matcha searches Jackett in the background for the next episode of each tracker: the one after the last episode in the library. The interval is set in **Settings** (every hour by default). When a result matches the show and the episode, it appears under **To check** on the Trackers page and in the number on the Trackers tab. It stays there until the episode reaches the library, is downloaded from the Trackers page, or is dismissed; Matcha then waits for the following one.
+Matcha searches Jackett in the background for the next episode of each tracker: the one after the last episode in the library. When it is out, Matcha also looks for the following ones until it finds none. The interval is set in **Settings** (every hour by default). The episodes found appear under **To check** on the Trackers page, and the number on the Trackers tab is how many shows have some. They stay there until they reach the library, are downloaded from the Trackers page, or are dismissed; Matcha then waits for the following one.
 
-To get a notification as well (one per episode), open **Settings** on each device and turn them on. This needs HTTPS, and on iPhone and iPad (iOS 16.4 or later) Matcha has to be on the home screen.
+To get a notification as well (one per show, and none for further episodes while some are still waiting), open **Settings** on each device and turn them on. This needs HTTPS, and on iPhone and iPad (iOS 16.4 or later) Matcha has to be on the home screen.
 
 ### Authentication
 

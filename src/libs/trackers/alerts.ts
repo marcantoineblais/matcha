@@ -6,11 +6,15 @@ import { findLibraryByName, getLastEpisode } from "./library";
 import { getNextEpisode } from "./library-utils";
 import { readShows } from "./storage";
 
-/** The episode a tracker is waiting for, and whether it was found. */
+/**
+ * The episode a tracker is waiting for, and the ones found from there on:
+ * every episode from `episode` to `lastFoundEpisode`.
+ */
 export type TrackerCheck = {
   season: number;
   episode: number;
   dismissedEpisode: number | null;
+  lastFoundEpisode: number | null;
   foundTitle: string | null;
   foundAt: number | null;
   notifiedAt: number | null;
@@ -26,6 +30,7 @@ function readCheck(trackerId: string): TrackerCheck | null {
     season: row.season as number,
     episode: row.episode as number,
     dismissedEpisode: row.dismissed_episode as number | null,
+    lastFoundEpisode: row.last_found_episode as number | null,
     foundTitle: row.found_title as string | null,
     foundAt: row.found_at as number | null,
     notifiedAt: row.notified_at as number | null,
@@ -41,9 +46,19 @@ function isFolderEmpty(path: string): boolean {
   }
 }
 
+function forgetFound(trackerId: string): void {
+  getDb()
+    .prepare(
+      `UPDATE tracker_checks SET last_found_episode = NULL,
+         found_title = NULL, found_at = NULL, notified_at = NULL
+       WHERE tracker_id = ?`,
+    )
+    .run(trackerId);
+}
+
 /**
  * Works out which episode a tracker is waiting for from what is in the
- * library, and forgets what was found once that episode has arrived.
+ * library, and forgets what was found once those episodes have arrived.
  * Throws when the library can't be read, leaving the tracker as it was.
  */
 export async function syncCheck(show: TrackedShow): Promise<TrackerCheck> {
@@ -70,6 +85,12 @@ export async function syncCheck(show: TrackedShow): Promise<TrackerCheck> {
     episode = Math.max(episode, check.episode);
 
   if (!check || !isSameSeason || check.episode !== episode) {
+    // Some of the episodes found may have arrived, with others still waiting
+    const isStillWaiting =
+      isSameSeason &&
+      episode > check.episode &&
+      episode <= (check.lastFoundEpisode ?? -1);
+    if (!isStillWaiting) forgetFound(show.id);
     getDb()
       .prepare(
         `INSERT INTO tracker_checks (tracker_id, season, episode)
@@ -78,7 +99,6 @@ export async function syncCheck(show: TrackedShow): Promise<TrackerCheck> {
            dismissed_episode = CASE WHEN season = excluded.season
              THEN dismissed_episode END,
            season = excluded.season, episode = excluded.episode,
-           found_title = NULL, found_at = NULL, notified_at = NULL,
            error = NULL`,
       )
       .run(show.season, episode, show.id);
@@ -88,6 +108,7 @@ export async function syncCheck(show: TrackedShow): Promise<TrackerCheck> {
       season: show.season,
       episode,
       dismissedEpisode: null,
+      lastFoundEpisode: null,
       foundTitle: null,
       foundAt: null,
       notifiedAt: null,
@@ -97,26 +118,30 @@ export async function syncCheck(show: TrackedShow): Promise<TrackerCheck> {
 }
 
 /**
- * Records what a search found. Ignored when the tracker was edited, removed
- * or moved on to another episode while the search was running.
+ * Records that the next episode was found. Returns false, and changes nothing,
+ * when it no longer follows the ones that are waiting: the tracker was edited,
+ * removed, or moved on while the search was running.
  */
-export function saveSearchResult(
+export function saveFoundEpisode(
   trackerId: string,
   { season, episode }: { season: number; episode: number },
-  foundTitle: string | null,
-): void {
-  getDb()
+  foundTitle: string,
+): boolean {
+  const { changes } = getDb()
     .prepare(
-      `UPDATE tracker_checks SET found_title = ?, found_at = ?, error = NULL
-       WHERE tracker_id = ? AND season = ? AND episode = ?`,
+      `UPDATE tracker_checks SET last_found_episode = ?, found_title = ?,
+         found_at = COALESCE(found_at, ?), error = NULL
+       WHERE tracker_id = ? AND season = ?
+         AND COALESCE(last_found_episode + 1, episode) = ?`,
     )
-    .run(
-      foundTitle,
-      foundTitle === null ? null : Date.now(),
-      trackerId,
-      season,
-      episode,
-    );
+    .run(episode, foundTitle, Date.now(), trackerId, season, episode);
+  return changes > 0;
+}
+
+export function clearCheckError(trackerId: string): void {
+  getDb()
+    .prepare("UPDATE tracker_checks SET error = NULL WHERE tracker_id = ?")
+    .run(trackerId);
 }
 
 /** Keeps the reason a tracker could not be checked, to show in Settings. */
@@ -141,7 +166,7 @@ export function readFailures(): { title: string; error: string }[] {
     .map((row) => ({ title: row.title as string, error: row.error as string }));
 }
 
-/** The show's episode that was found and is not in the library yet. */
+/** The show's episodes that were found and are not in the library yet. */
 export async function readAlert(
   show: TrackedShow,
 ): Promise<TrackerAlert | null> {
@@ -152,18 +177,22 @@ export async function readAlert(
   } catch {
     // Library unavailable: keep showing what was found
   }
-  if (check.foundAt == null || check.foundTitle == null) return null;
+  const { foundAt, foundTitle, lastFoundEpisode } = check;
+  if (foundAt == null || foundTitle == null || lastFoundEpisode == null) {
+    return null;
+  }
   return {
     trackerId: show.id,
     title: show.title,
     season: check.season,
     episode: check.episode,
-    foundTitle: check.foundTitle,
-    foundAt: check.foundAt,
+    lastEpisode: lastFoundEpisode,
+    foundTitle,
+    foundAt,
   };
 }
 
-/** Every episode that is waiting, latest first. */
+/** Every show with episodes waiting, latest first. */
 export async function readAlerts(): Promise<TrackerAlert[]> {
   const alerts = await Promise.all(readShows().map(readAlert));
   return alerts
@@ -189,20 +218,28 @@ export function markNotified(alerts: TrackerAlert[]): void {
 }
 
 /**
- * Clears an alert and waits for the following episode instead. Returns false
- * when the tracker is no longer waiting for that episode.
+ * Settles the waiting episodes from `episode` to `lastEpisode`, then waits for
+ * the following one. Later ones that were found too stay, without a new
+ * notification. Returns false when the tracker isn't waiting for `episode`.
  */
 export function dismissAlert(
   trackerId: string,
-  { season, episode }: { season: number; episode: number },
+  {
+    season,
+    episode,
+    lastEpisode,
+  }: { season: number; episode: number; lastEpisode: number },
 ): boolean {
-  const { changes } = getDb()
+  const check = readCheck(trackerId);
+  if (check?.season !== season || check.episode !== episode) return false;
+  if (lastEpisode < episode) return false;
+
+  if ((check.lastFoundEpisode ?? -1) <= lastEpisode) forgetFound(trackerId);
+  getDb()
     .prepare(
-      `UPDATE tracker_checks SET dismissed_episode = episode,
-         episode = episode + 1,
-         found_title = NULL, found_at = NULL, notified_at = NULL, error = NULL
-       WHERE tracker_id = ? AND season = ? AND episode = ?`,
+      `UPDATE tracker_checks SET dismissed_episode = ?, episode = ?, error = NULL
+       WHERE tracker_id = ?`,
     )
-    .run(trackerId, season, episode);
-  return changes > 0;
+    .run(lastEpisode, lastEpisode + 1, trackerId);
+  return true;
 }

@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { searchJackett } from "@/src/libs/downloads/jackett";
 import { log } from "@/src/libs/logger";
 import { notifyNewEpisodes } from "@/src/libs/notifications/episodes";
@@ -7,7 +8,12 @@ import {
   setSetting,
 } from "@/src/libs/settings/storage";
 import type { TrackedShow } from "@/src/types/TrackedShow";
-import { saveCheckError, saveSearchResult, syncCheck } from "./alerts";
+import {
+  clearCheckError,
+  saveCheckError,
+  saveFoundEpisode,
+  syncCheck,
+} from "./alerts";
 import { formatSearchQuery } from "./library-utils";
 import { matchesEpisode } from "./match-episode";
 import { readShows } from "./storage";
@@ -18,6 +24,8 @@ const TICK_MS = 30_000;
 const SEARCH_PAUSE_MS = 3000;
 /** Jackett can take a while when an indexer is behind FlareSolverr. */
 const SEARCH_TIMEOUT_MS = 90_000;
+/** For one show in one check. The next check goes on from there. */
+const MAX_EPISODES = 50;
 
 // On globalThis for the same reason as the database connection: the startup
 // hook and the routes must see the same state.
@@ -35,13 +43,11 @@ export function getLastCheckedAt(): number | null {
   return getSetting<number>(LAST_CHECK_KEY) ?? null;
 }
 
-/** Returns whether an indexer was searched. */
-async function checkShow(show: TrackedShow): Promise<boolean> {
-  const check = await syncCheck(show);
-  // Already found: nothing to look for until it is downloaded or dismissed
-  if (check.foundAt != null) return false;
-
-  const { season, episode } = check;
+/** Returns the name of a release of that episode, or null without one. */
+async function findRelease(
+  show: TrackedShow,
+  { season, episode }: { season: number; episode: number },
+): Promise<string | null> {
   const { title, additionalQuery, indexer, category } = show;
   const { items } = await searchJackett(
     formatSearchQuery({ title, season, episode, additionalQuery }),
@@ -51,25 +57,39 @@ async function checkShow(show: TrackedShow): Promise<boolean> {
   const found = items.find((item) =>
     matchesEpisode(String(item.title), { title, season, episode }),
   );
-  saveSearchResult(show.id, check, found ? String(found.title) : null);
-  return true;
+  return found ? String(found.title) : null;
 }
 
-/** Looks for the next episode of every tracker, then notifies once for new ones. */
-export async function runChecks(): Promise<void> {
+/**
+ * Searches one episode after the other until one isn't out, so episodes
+ * released together are announced together.
+ */
+async function checkShow(show: TrackedShow, pauseMs: number): Promise<void> {
+  const check = await syncCheck(show);
+  const { season } = check;
+  const firstEpisode =
+    check.lastFoundEpisode != null ? check.lastFoundEpisode + 1 : check.episode;
+
+  for (let i = 0; i < MAX_EPISODES; i++) {
+    if (i > 0) await sleep(pauseMs);
+    const wanted = { season, episode: firstEpisode + i };
+    const release = await findRelease(show, wanted);
+    if (release === null) return clearCheckError(show.id);
+    if (!saveFoundEpisode(show.id, wanted, release)) return;
+  }
+}
+
+/** Looks for new episodes of every tracker, then notifies once for all. */
+export async function runChecks(pauseMs = SEARCH_PAUSE_MS): Promise<void> {
   if (checker.isRunning) return;
   checker.isRunning = true;
   try {
     setSetting(LAST_CHECK_KEY, Date.now());
-    let shouldPause = false;
-    for (const show of readShows()) {
-      if (shouldPause) {
-        await new Promise((resolve) => setTimeout(resolve, SEARCH_PAUSE_MS));
-      }
+    for (const [index, show] of readShows().entries()) {
+      if (index > 0) await sleep(pauseMs);
       try {
-        shouldPause = await checkShow(show);
+        await checkShow(show, pauseMs);
       } catch (err) {
-        shouldPause = true;
         const message = err instanceof Error ? err.message : "Check failed";
         saveCheckError(show, message);
         log({

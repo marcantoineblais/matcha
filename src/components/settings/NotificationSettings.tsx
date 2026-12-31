@@ -22,7 +22,7 @@ export default function NotificationSettings() {
   return (
     <SettingsSection
       title="Notifications on this device"
-      description="One notification when a new episode may be available."
+      description="One notification when a show has new episodes."
     >
       {explanation ? (
         <p className="text-sm text-text-secondary">{explanation}</p>

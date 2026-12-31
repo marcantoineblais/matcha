@@ -106,10 +106,10 @@ export default function TrackerAlertsProvider({
   }, [fetchData, refresh]);
 
   const dismiss = useCallback(
-    async ({ trackerId, season, episode }: TrackerAlert) => {
+    async ({ trackerId, season, episode, lastEpisode }: TrackerAlert) => {
       try {
         await fetchData(
-          `/api/trackers/${trackerId}/alert?season=${season}&episode=${episode}`,
+          `/api/trackers/${trackerId}/alert?season=${season}&episode=${episode}&lastEpisode=${lastEpisode}`,
           { method: "DELETE" },
         );
         await refresh();
