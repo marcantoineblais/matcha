@@ -27,6 +27,8 @@ type TransferActionBarProps = {
   onSelectAll: () => void;
   isTransferDisabled?: boolean;
   isTransferring?: boolean;
+  /** No transfer can start without a connection to follow it. */
+  isReconnecting?: boolean;
 };
 
 /** Sticky action bar of the Transfers page. */
@@ -42,6 +44,7 @@ export default function TransferActionBar({
   onSelectAll,
   isTransferDisabled = false,
   isTransferring = false,
+  isReconnecting = false,
 }: TransferActionBarProps) {
   const hasSelection = selectedCount > 0;
 
@@ -144,11 +147,15 @@ export default function TransferActionBar({
           onClick={onTransfer}
           isDisabled={isTransferDisabled}
           isLoading={isTransferring}
-          title="Move all files to their library"
+          title={
+            isReconnecting
+              ? "Waiting for the connection to the server"
+              : "Move all files to their library"
+          }
           className="px-4"
         >
           <FontAwesomeIcon icon={faArrowRightFromBracket} className="text-xs" />
-          <span>Transfer</span>
+          <span>{isReconnecting ? "Reconnecting…" : "Transfer"}</span>
           {transferCount > 0 && (
             <span className="ml-0.5 min-w-5 h-5 px-1.5 rounded-full bg-black/20 text-[11px] leading-5 tabular-nums">
               {transferCount}

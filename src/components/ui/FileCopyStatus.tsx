@@ -10,6 +10,8 @@ import InfoBox from "./InfoBox";
 import SectionLabel from "./SectionLabel";
 
 type FileCopyStatusProps = {
+  /** The copy goes on, but its progress isn't known. */
+  isReconnecting?: boolean;
   currentFile?: string;
   processedFiles?: number;
   totalFiles?: number;
@@ -19,6 +21,7 @@ type FileCopyStatusProps = {
 };
 
 export default function FileCopyStatus({
+  isReconnecting = false,
   currentFile = "",
   processedFiles = 0,
   totalFiles = 0,
@@ -57,7 +60,9 @@ export default function FileCopyStatus({
               {isFinishing ? "Finishing up…" : "Transferring files"}
             </h2>
             <p className="text-sm text-text-muted">
-              Keep this page open or come back later.
+              {isReconnecting
+                ? "Connection lost, reconnecting…"
+                : "Keep this page open or come back later."}
             </p>
           </div>
         </div>
@@ -72,11 +77,7 @@ export default function FileCopyStatus({
           </span>
         </div>
 
-        <Progress
-          value={progress}
-          isAnimated
-          trackClassName="h-2.5"
-        />
+        <Progress value={progress} isAnimated trackClassName="h-2.5" />
 
         <div className="grid grid-cols-2 gap-3">
           <InfoBox label="Transferred">

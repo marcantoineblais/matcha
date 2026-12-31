@@ -1,4 +1,4 @@
-import { WebSocket } from "ws";
+import type { ProgressReporter } from "./progressReporter";
 import type { TransferError } from "@/src/libs/files/processFiles";
 
 export interface ProgressPayload {
@@ -24,30 +24,30 @@ export interface FileProgress {
 }
 
 export function sendProgress({
-  ws,
+  reporter,
   payload,
 }: {
-  ws: WebSocket;
+  reporter: ProgressReporter;
   payload: ProgressPayload;
 }): void {
   try {
-    ws.send(JSON.stringify(payload));
+    reporter.send(JSON.stringify(payload));
   } catch {}
 }
 
 export function sendTransferStarted({
-  ws,
+  reporter,
   totalFiles,
   totalSize,
   errors,
 }: {
-  ws: WebSocket;
+  reporter: ProgressReporter;
   totalFiles: number;
   totalSize: number;
   errors: TransferError[];
 }): void {
   try {
-    ws.send(
+    reporter.send(
       JSON.stringify({
         currentFile: "Process started",
         processedFiles: 0,
@@ -61,18 +61,18 @@ export function sendTransferStarted({
 }
 
 export function sendTransferCompleted({
-  ws,
+  reporter,
   totalFiles,
   totalSize,
   errors,
 }: {
-  ws: WebSocket;
+  reporter: ProgressReporter;
   totalFiles: number;
   totalSize: number;
   errors: TransferError[];
 }): void {
   try {
-    ws.send(
+    reporter.send(
       JSON.stringify({
         currentFile: "Files transfer completed",
         processedFiles: totalFiles,

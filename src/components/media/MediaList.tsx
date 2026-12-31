@@ -61,6 +61,8 @@ export default function MediaList({
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isFilesLoading, setIsFilesLoading] = useState(false);
   const [isStartingTransfer, setIsStartingTransfer] = useState(false);
+  /** Known right away, where the state waits for a render: for double taps. */
+  const isStartingRef = useRef(false);
   const [openSections, setOpenSections] = useState<Set<string>>(
     () => new Set(),
   );
@@ -95,7 +97,7 @@ export default function MediaList({
     }
   }, [fetchData, replaceFiles]);
 
-  const { isTransferInProgress, transferStatus } =
+  const { connection, transferStatus, isTransferInProgress, checkConnection } =
     useFileTransferWebSocket(fetchFiles);
 
   function handleViewChange(next: View) {
@@ -133,6 +135,7 @@ export default function MediaList({
   }
 
   async function handleTransfer() {
+    if (isStartingRef.current) return;
     if (isTransferInProgress) {
       toast.warning("Transfer already in progress");
       return;
@@ -146,8 +149,19 @@ export default function MediaList({
       return;
     }
 
+    isStartingRef.current = true;
     setIsStartingTransfer(true);
     try {
+      const state = await checkConnection();
+      if (state === "offline") {
+        toast.error("No connection to the server, nothing was transferred");
+        return;
+      }
+      if (state === "busy") {
+        toast.warning("Transfer already in progress");
+        return;
+      }
+
       const response = await fetch("/api/save", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -159,7 +173,7 @@ export default function MediaList({
       };
 
       if (!response.ok || !data.ok) {
-        toast.error("Failed to start transfer");
+        toast.error(data.error ?? "Failed to start transfer");
       }
     } catch (error) {
       log({
@@ -170,6 +184,7 @@ export default function MediaList({
       });
       toast.error("Unexpected error");
     } finally {
+      isStartingRef.current = false;
       setIsStartingTransfer(false);
     }
   }
@@ -177,6 +192,7 @@ export default function MediaList({
   if (isTransferInProgress) {
     return (
       <FileCopyStatus
+        isReconnecting={connection === "lost"}
         currentFile={transferStatus?.currentFile}
         processedFiles={transferStatus?.processedFiles}
         totalFiles={transferStatus?.totalFiles}
@@ -310,7 +326,10 @@ export default function MediaList({
             onClearSelection={clearSelection}
             onSelectAll={handleSelectAll}
             isTransferring={isStartingTransfer}
-            isTransferDisabled={activeFiles.length === 0}
+            isTransferDisabled={
+              activeFiles.length === 0 || connection !== "connected"
+            }
+            isReconnecting={connection === "lost"}
           />
         </div>
       </div>

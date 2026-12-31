@@ -1,6 +1,6 @@
 import fs from "fs/promises";
 import path from "path";
-import { WebSocket } from "ws";
+import type { ProgressReporter } from "@/src/libs/socket/progressReporter";
 import { formatNumber } from "@/src/libs/files/formatNumber";
 import { createFilename } from "@/src/libs/files/createFilename";
 import { removeTorrentsForFile } from "@/src/libs/qbit/removeTorrents";
@@ -31,14 +31,14 @@ async function copyFileWithProgress({
   file,
   updatedPath,
   errors,
-  ws,
+  reporter,
   progress,
   downloadPaths,
 }: {
   file: MediaFile;
   updatedPath: string;
   errors: TransferError[];
-  ws: WebSocket;
+  reporter: ProgressReporter;
   progress: FileProgress;
   downloadPaths: string[];
 }): Promise<void> {
@@ -54,7 +54,7 @@ async function copyFileWithProgress({
     const fileSize = stat.size;
 
     sendProgress({
-      ws,
+      reporter,
       payload: {
         ...progress,
         currentFileBytesTransferred: 0,
@@ -77,7 +77,7 @@ async function copyFileWithProgress({
         // don't send that stale (smaller) value after the final update.
         if (!isCopying) return;
         sendProgress({
-          ws,
+          reporter,
           payload: {
             ...progress,
             currentFileBytesTransferred: Math.min(destStat.size, fileSize),
@@ -101,7 +101,7 @@ async function copyFileWithProgress({
     await fs.unlink(file.path);
 
     sendProgress({
-      ws,
+      reporter,
       payload: {
         ...progress,
         currentFileBytesTransferred: fileSize,
@@ -152,7 +152,7 @@ function buildDestinationPath(file: MediaFile): string | null {
 
 export async function processFilesJob(
   files: MediaFile[],
-  ws: WebSocket,
+  reporter: ProgressReporter,
   { downloadPaths, videosExt }: TransferConfig,
 ): Promise<void> {
   const errors: TransferError[] = [];
@@ -192,7 +192,7 @@ export async function processFilesJob(
   }
 
   sendTransferStarted({
-    ws,
+    reporter,
     totalFiles: filesToProcess.length,
     totalSize,
     errors,
@@ -209,7 +209,7 @@ export async function processFilesJob(
       file,
       updatedPath,
       errors,
-      ws,
+      reporter,
       progress: {
         currentFile: filename,
         processedFiles: i,
@@ -235,7 +235,7 @@ export async function processFilesJob(
   });
 
   sendTransferCompleted({
-    ws,
+    reporter,
     totalFiles: filesToProcess.length,
     totalSize,
     errors,
